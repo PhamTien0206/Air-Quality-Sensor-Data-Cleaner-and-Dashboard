@@ -9,6 +9,9 @@
 import matplotlib
 import numpy as np
 
+from src import config
+from src.analysis import resample
+
 matplotlib.use("Agg")  # vẽ ra file, không cần mở cửa sổ
 import matplotlib.pyplot as plt  # noqa: E402
 
@@ -37,16 +40,19 @@ def plot_missing_bar(summary_rows, out_path):
 
 
 def plot_time_series(dataset, variables, out_path):
-    fig, ax = plt.subplots(figsize=(12, 5))
+    """Trung bình theo NGÀY, mỗi biến một khung riêng vì đơn vị khác nhau."""
+    fig, axes = plt.subplots(len(variables), 1, figsize=(12, 3 * len(variables)),
+                             sharex=True, squeeze=False)
 
-    for variable in variables:
-        values = dataset.column(variable)
-        ax.plot(dataset.timestamps, values, label=variable)
+    for ax, variable in zip(axes[:, 0], variables):
+        days, daily_mean = resample(dataset, variable, "D")
+        ax.plot(days.astype("datetime64[D]").astype(object), daily_mean, linewidth=1)
+        unit = config.UNITS.get(variable, "")
+        ax.set_ylabel(f"{variable}\n({unit})" if unit else variable)
+        ax.grid(alpha=0.3)
 
-    ax.set_title("Sensor Data Over Time")
-    ax.set_xlabel("Time")
-    ax.set_ylabel("Sensor Value")
-    ax.legend()
+    axes[0, 0].set_title("Daily mean over time (gaps = missing days)")
+    axes[-1, 0].set_xlabel("Date")
 
     fig.tight_layout()
     fig.savefig(out_path)
@@ -89,9 +95,11 @@ def plot_hourly_profile(dataset, variables, out_path):
     timestamps = np.asarray(dataset.timestamps)
     hours = timestamps.astype("datetime64[h]").astype(int) % 24
 
-    fig, ax = plt.subplots(figsize=(12, 5))
+    # Mỗi biến một khung riêng vì đơn vị khác nhau (CO mg/m^3, NO2 microg/m^3...)
+    fig, axes = plt.subplots(len(variables), 1, figsize=(12, 2.8 * len(variables)),
+                             sharex=True, squeeze=False)
 
-    for variable in variables:
+    for ax, variable in zip(axes[:, 0], variables):
         values = dataset.column(variable)
 
         hourly_avg = []
@@ -108,13 +116,14 @@ def plot_hourly_profile(dataset, variables, out_path):
             hourly_avg.append(avg)
 
         # Vẽ biểu đồ
-        ax.plot(range(24), hourly_avg, marker="o", label=variable)
+        ax.plot(range(24), hourly_avg, marker="o")
+        unit = config.UNITS.get(variable, "")
+        ax.set_ylabel(f"{variable}\n({unit})" if unit else variable)
+        ax.grid(alpha=0.3)
 
-    ax.set_title("Average Sensor Values by Hour")
-    ax.set_xlabel("Hour of Day")
-    ax.set_ylabel("Average Sensor Value")
-    ax.set_xticks(range(24))
-    ax.legend()
+    axes[0, 0].set_title("Average value by hour of day")
+    axes[-1, 0].set_xlabel("Hour of Day")
+    axes[-1, 0].set_xticks(range(24))
 
     fig.tight_layout()
     fig.savefig(out_path)

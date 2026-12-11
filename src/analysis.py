@@ -46,8 +46,10 @@ def resample(dataset, column, period="D"): #Lấy dữ liệu, Phân nhóm thờ
     averages = []#Tạo danh sách lưu kết quả
     
     for label in unique_labels:#thêm vòng lặp
-        mask = labels == label
-        averages.append(np.nanmean(values[mask]))
+        group = values[labels == label]
+        group = group[~np.isnan(group)]
+        # Kỳ mất hết dữ liệu -> NaN (tránh cảnh báo "Mean of empty slice")
+        averages.append(float(np.mean(group)) if group.size else np.nan)
     return unique_labels, np.array(averages)
 
 

@@ -7,26 +7,115 @@
   4. plot_hourly_profile   – trung bình theo giờ trong ngày (0–23)
 """
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")  # vẽ ra file, không cần mở cửa sổ
 import matplotlib.pyplot as plt  # noqa: E402
 
 
 def plot_missing_bar(summary_rows, out_path):
-    # TODO: Người 2
-    raise NotImplementedError
+    columns = [row["column"] for row in summary_rows]#Tạo danh sách tên cột và tỷ lệ thiếu
+
+    missing_pct = [
+        100 - row["completeness_pct"]
+          for row in summary_rows
+    ]
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    ax.bar(columns, missing_pct)
+
+    ax.set_title("Missing Data Percentage")
+    ax.set_xlabel("Columns")
+    ax.set_ylabel("Missing (%)")
+
+    plt.xticks(rotation=45)
+    fig.tight_layout()
+
+    fig.savefig(out_path)
+    plt.close(fig)
 
 
 def plot_time_series(dataset, variables, out_path):
-    # TODO: Người 2
-    raise NotImplementedError
+    fig, ax = plt.subplots(figsize=(12, 5))
+
+    for variable in variables:
+        values = dataset.column(variable)
+        ax.plot(dataset.timestamps, values, label=variable)
+
+    ax.set_title("Sensor Data Over Time")
+    ax.set_xlabel("Time")
+    ax.set_ylabel("Sensor Value")
+    ax.legend()
+
+    fig.tight_layout()
+    fig.savefig(out_path)
+    plt.close(fig)
 
 
 def plot_sensor_vs_ref(dataset, sensor, reference, out_path):
-    # TODO: Người 2
-    raise NotImplementedError
+    sensor_values = dataset.column(sensor)
+    reference_values = dataset.column(reference)
+
+    # Chỉ lấy những cặp dữ liệu không bị thiếu
+    mask = np.isfinite(sensor_values) & np.isfinite(reference_values)
+
+    x = reference_values[mask]
+    y = sensor_values[mask]
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+
+    # Vẽ biểu đồ phân tán
+    ax.scatter(x, y, alpha=0.6)
+
+    # Tính hệ số tương quan Pearson
+    if len(x) >= 2 and np.std(x) != 0 and np.std(y) != 0:
+        r = np.corrcoef(x, y)[0, 1]
+        correlation_text = f"Correlation (r) = {r:.3f}"
+    else:
+        correlation_text = "Correlation (r) = N/A"
+
+    ax.set_title(f"{sensor} vs {reference}\n{correlation_text}")
+    ax.set_xlabel(reference)
+    ax.set_ylabel(sensor)
+
+    fig.tight_layout()
+    fig.savefig(out_path)
+    plt.close(fig)
 
 
 def plot_hourly_profile(dataset, variables, out_path):
-    # TODO: Người 2
-    raise NotImplementedError
+    # Lấy giờ trong ngày từ timestamps (0-23)
+    timestamps = np.asarray(dataset.timestamps)
+    hours = timestamps.astype("datetime64[h]").astype(int) % 24
+
+    fig, ax = plt.subplots(figsize=(12, 5))
+
+    for variable in variables:
+        values = dataset.column(variable)
+
+        hourly_avg = []
+
+        # Tính trung bình cho từng giờ
+        for hour in range(24):
+            mask = (hours == hour) & np.isfinite(values)
+
+            if np.any(mask):
+                avg = np.mean(values[mask])
+            else:
+                avg = np.nan
+
+            hourly_avg.append(avg)
+
+        # Vẽ biểu đồ
+        ax.plot(range(24), hourly_avg, marker="o", label=variable)
+
+    ax.set_title("Average Sensor Values by Hour")
+    ax.set_xlabel("Hour of Day")
+    ax.set_ylabel("Average Sensor Value")
+    ax.set_xticks(range(24))
+    ax.legend()
+
+    fig.tight_layout()
+    fig.savefig(out_path)
+    plt.close(fig)

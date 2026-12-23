@@ -1,5 +1,4 @@
 """Xuất CSV sạch, bảng trung bình theo kỳ và báo cáo chất lượng dữ liệu."""
-
 import csv
 from pathlib import Path
 
@@ -12,14 +11,16 @@ from src.analysis import resample
 def write_clean_csv(dataset, flags, out_path):
     """Ghi dữ liệu sau khi làm sạch. Mỗi cột đo có một cột cờ tương ứng."""
     column_names = dataset.column_names
-    flag_names = [name + "_flag" for name in column_names]
+    flag_names = []
+    for name in column_names:
+        flag_names.append(name + "_flag")
 
     with open(out_path, "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(["timestamp"] + column_names + flag_names)
 
-        for row_index, timestamp in enumerate(dataset.timestamps):
-            # Đổi 2004-03-10T18:00:00 thành 2004-03-10 18:00:00.
+        for row_index in range(len(dataset)):
+            timestamp = dataset.timestamps[row_index]
             row = [str(timestamp).replace("T", " ")]
 
             for name in column_names:
